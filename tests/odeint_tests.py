@@ -386,5 +386,65 @@ class TestCallbacks(unittest.TestCase):
                             self.assertEqual(adjoint_accept_counter + adjoint_reject_counter, adjoint_counter)
 
 
+class TestButcherTableau(unittest.TestCase):
+    def test_tsit5_and_gl4_order(self):
+        import math
+        from torchdiffeq._impl.misc import _PerturbFunc
+        from torchdiffeq._impl.rk_common import _runge_kutta_step
+        from torchdiffeq._impl.tsit5 import _TSITOURAS_TABLEAU
+        from torchdiffeq._impl.fixed_grid_implicit import _GAUSS_LEGENDRE_4_TABLEAU
+
+        # tsit5 is FSAL: c_sol should match the 5th-order weights [*beta[-1], 0].
+        self.assertEqual(_TSITOURAS_TABLEAU.c_sol[-1].item(), 0.0)
+        self.assertTrue(
+            torch.allclose(
+                _TSITOURAS_TABLEAU.c_sol[:-1],
+                _TSITOURAS_TABLEAU.beta[-1],
+                atol=1e-15,
+                rtol=0,
+            )
+        )
+
+        # gl4 nodes must match the row sums of beta.
+        expected_alpha = torch.stack(
+            [row.sum() for row in _GAUSS_LEGENDRE_4_TABLEAU.beta]
+        )
+        self.assertTrue(
+            torch.allclose(
+                _GAUSS_LEGENDRE_4_TABLEAU.alpha, expected_alpha, atol=1e-15, rtol=0
+            )
+        )
+
+        # Verify empirical convergence orders on non-autonomous y' = y * cos(t).
+        def f_raw(t, y):
+            return y * torch.cos(t)
+
+        f = _PerturbFunc(f_raw)
+        y0 = torch.tensor([1.0], dtype=torch.float64)
+        T = 2.0
+        exact = math.exp(math.sin(T))
+
+        errs_tsit5 = []
+        for n in (16, 32):
+            dt = torch.tensor(T / n, dtype=torch.float64)
+            y = y0.clone()
+            for i in range(n):
+                t0 = torch.tensor(i * T / n, dtype=torch.float64)
+                y, _, _, _ = _runge_kutta_step(
+                    f, y, f(t0, y), t0, dt, t0 + dt, _TSITOURAS_TABLEAU
+                )
+            errs_tsit5.append(abs(y.item() - exact))
+        self.assertGreater(math.log2(errs_tsit5[0] / errs_tsit5[1]), 4.8)
+
+        errs_gl4 = []
+        t_span = torch.tensor([0.0, T], dtype=torch.float64)
+        for n in (16, 32):
+            sol = torchdiffeq.odeint(
+                f_raw, y0, t_span, method='gl4', options={'step_size': T / n}
+            )
+            errs_gl4.append(abs(sol[-1].item() - exact))
+        self.assertGreater(math.log2(errs_gl4[0] / errs_gl4[1]), 3.8)
+
+
 if __name__ == '__main__':
     unittest.main()
