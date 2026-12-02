@@ -39,5 +39,22 @@ class TestCollectionState(unittest.TestCase):
                         self.assertTrue(torch.autograd.gradcheck(func, (y0, t_points)))
 
 
+class TestDenseOutput(unittest.TestCase):
+    def test_odeint_dense_interpolation(self):
+        def func(t, y):
+            return -0.5 * y
+
+        y0 = torch.tensor([1.0, 2.0])
+        t0 = torch.tensor(0.0)
+        t1 = torch.tensor(2.0)
+
+        dense_fn = torchdiffeq.odeint_dense(func, y0, t0, t1, rtol=1e-7, atol=1e-9)
+        for t_val in (0.0, 0.25, 0.73, 1.5, 2.0):
+            t_eval = torch.tensor(t_val)
+            y_interp = dense_fn(t_eval)
+            expected = y0 * torch.exp(-0.5 * t_eval)
+            self.assertLess((y_interp - expected).abs().max(), EPS[torch.float32])
+
+
 if __name__ == '__main__':
     unittest.main()

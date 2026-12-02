@@ -109,6 +109,26 @@ def odeint(func, y0, t, *, rtol=1e-7, atol=1e-9, method=None, options=None, even
 
 
 def odeint_dense(func, y0, t0, t1, *, rtol=1e-7, atol=1e-9, method=None, options=None):
+    """Integrate an ODE and return a callable for dense-output interpolation.
+
+    Args:
+        func: Function that maps a scalar Tensor `t` and a Tensor holding the state `y`
+            into a Tensor of state derivatives with respect to time.
+        y0: N-D Tensor giving the starting value of `y` at time point `t0`.
+        t0: Scalar floating-point Tensor giving the initial time point.
+        t1: Scalar floating-point Tensor giving the final time point.
+        rtol: Optional float64 Tensor specifying an upper bound on relative error,
+            per element of `y`.
+        atol: Optional float64 Tensor specifying an upper bound on absolute error,
+            per element of `y`.
+        method: Optional string indicating the integration method to use. Currently
+            only `'dopri5'` (the default when `None`) is supported.
+        options: Optional dict of configuring options for `'dopri5'`.
+
+    Returns:
+        dense_output_fn: Callable taking a scalar Tensor `t_eval` in `[t0, t1]` and
+            returning the interpolated state Tensor `y(t_eval)`.
+    """
 
     assert torch.is_tensor(y0)  # TODO: handle tuple of tensors
 
