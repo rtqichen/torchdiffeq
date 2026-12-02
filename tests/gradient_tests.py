@@ -135,5 +135,55 @@ class TestCompareAdjointGradient(unittest.TestCase):
                         self.assertLess(max_abs(func.A.grad - adj_A_grad), eps[2])
 
 
+class TestInitialStepNoGrad(unittest.TestCase):
+    def test_select_initial_step_detached(self):
+        from torchdiffeq._impl.misc import _select_initial_step, _rms_norm
+
+        for device in DEVICES:
+            with self.subTest(device=device):
+                a = torch.tensor(
+                    1.5, dtype=torch.float64, device=device, requires_grad=True
+                )
+                y0 = torch.tensor(
+                    [2.0], dtype=torch.float64, device=device, requires_grad=True
+                )
+                t = torch.tensor(
+                    [0.0, 0.5], dtype=torch.float64, device=device, requires_grad=True
+                )
+                grad_enabled_calls = []
+
+                def f(t_, y):
+                    grad_enabled_calls.append(torch.is_grad_enabled())
+                    return -a * y
+
+                f0 = f(t[0], y0)
+                grad_enabled_calls.clear()
+                h0 = _select_initial_step(
+                    f, t[0], y0, 4, 1e-2, 1e-2, _rms_norm, f0=f0
+                )
+                self.assertFalse(h0.requires_grad)
+                self.assertIsNone(h0.grad_fn)
+                self.assertEqual(grad_enabled_calls, [False])
+
+                y_auto = torchdiffeq.odeint(
+                    f, y0, t, method='dopri5', rtol=1e-2, atol=1e-2
+                )
+                g_auto = torch.autograd.grad(y_auto[-1].sum(), (a, y0, t))
+
+                y_fixed = torchdiffeq.odeint(
+                    f,
+                    y0,
+                    t,
+                    method='dopri5',
+                    rtol=1e-2,
+                    atol=1e-2,
+                    options={'first_step': h0},
+                )
+                g_fixed = torch.autograd.grad(y_fixed[-1].sum(), (a, y0, t))
+
+                for ga, gf in zip(g_auto, g_fixed):
+                    self.assertTrue(torch.equal(ga, gf))
+
+
 if __name__ == '__main__':
     unittest.main()

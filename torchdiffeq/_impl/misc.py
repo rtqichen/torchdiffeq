@@ -33,6 +33,7 @@ def _mixed_norm(tensor_tuple):
     return max([_rms_norm(tensor) for tensor in tensor_tuple])
 
 
+@torch.no_grad()
 def _select_initial_step(func, t0, y0, order, rtol, atol, norm, f0=None):
     """Empirically select a good initial step.
 
