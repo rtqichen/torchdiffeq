@@ -52,6 +52,27 @@ odeint(func, y0, t)
 
 The biggest **gotcha** is that `func` must be a `nn.Module` when using the adjoint method. This is used to collect parameters of the differential equation.
 
+## Dense output
+
+To integrate over `[t0, t1]` and interpolate the solution at arbitrary query times afterward, use `odeint_dense` (currently supported with `method="dopri5"`):
+```python
+import torch
+from torchdiffeq import odeint_dense
+
+def func(t, y):
+    return -0.5 * y
+
+y0 = torch.tensor([1.0, 2.0])
+t0 = torch.tensor(0.0)
+t1 = torch.tensor(2.0)
+
+dense_fn = odeint_dense(func, y0, t0, t1, rtol=1e-7, atol=1e-9)
+
+# Evaluate the continuous interpolant at arbitrary scalar time points in [t0, t1].
+for t_val in (0.25, 0.73, 1.5):
+    y_interp = dense_fn(torch.tensor(t_val))
+```
+
 ## Differentiable event handling
 
 We allow terminating an ODE solution based on an event function. Backpropagation through most solvers is supported. For usage of event handling in deep learning applications, see reference [2].
