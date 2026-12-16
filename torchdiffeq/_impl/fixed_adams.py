@@ -176,7 +176,9 @@ class AdamsBashforthMoulton(FixedGridODESolver):
         self.implicit = implicit
         self.max_iters = max_iters
         self.max_order = int(max_order)
-        self.prev_f = collections.deque(maxlen=self.max_order - 1)
+        # The implicit corrector adds the derivative at the end of the step.
+        history_size = self.max_order - 1 if implicit else self.max_order
+        self.prev_f = collections.deque(maxlen=history_size)
         self.prev_t = None
 
         self.bashforth = [x.to(y0.device) for x in _BASHFORTH_DIVISOR]
@@ -195,10 +197,10 @@ class AdamsBashforthMoulton(FixedGridODESolver):
     def _step_func(self, func, t0, dt, t1, y0):
         f0 = func(t0, y0, perturb=Perturb.NEXT if self.perturb else Perturb.NONE)
         self._update_history(t0, f0)
-        order = min(len(self.prev_f), self.max_order - 1)
-        if order < _MIN_ORDER - 1:
+        order = len(self.prev_f)
+        if self.max_order < _MIN_ORDER or order < _MIN_ORDER - 1:
             # Compute using RK4.
-            return rk4_alt_step_func(func, t0, dt, t1, y0, f0=self.prev_f[0], perturb=self.perturb), f0
+            return rk4_alt_step_func(func, t0, dt, t1, y0, f0=f0, perturb=self.perturb), f0
         else:
             # Adams-Bashforth predictor.
             bashforth_coeffs = self.bashforth[order]
@@ -224,5 +226,6 @@ class AdamsBashforthMoulton(FixedGridODESolver):
 
 
 class AdamsBashforth(AdamsBashforthMoulton):
-    def __init__(self, func, y0, **kwargs):
-        super(AdamsBashforth, self).__init__(func, y0, implicit=False, **kwargs)
+    # Keep the previous default predictor order when max_order is omitted.
+    def __init__(self, func, y0, *, max_order=_MAX_ORDER - 1, **kwargs):
+        super(AdamsBashforth, self).__init__(func, y0, implicit=False, max_order=max_order, **kwargs)

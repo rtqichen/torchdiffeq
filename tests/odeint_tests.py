@@ -14,6 +14,27 @@ def rel_error(true, estimate):
 
 class TestSolverError(unittest.TestCase):
 
+    def test_explicit_adams_max_order(self):
+        def func(t, y):
+            return t ** 3
+
+        t = torch.arange(5, dtype=torch.float64)
+        y = torchdiffeq.odeint(func, t[0], t, method='explicit_adams', options={'max_order': 4})
+        # Once four derivatives are available, AB4 integrates a cubic exactly.
+        self.assertAlmostEqual((y[4] - y[3]).item(), (4 ** 4 - 3 ** 4) / 4)
+
+    def test_explicit_adams_order_limits(self):
+        def func(t, y):
+            return y * torch.cos(t)
+
+        t = torch.linspace(0., 2., 17, dtype=torch.float64)
+        y0 = torch.ones(1, dtype=t.dtype)
+        solve = partial(torchdiffeq.odeint, func, y0, t, method='explicit_adams')
+        self.assertTrue(torch.equal(solve(), solve(options={'max_order': 11})))
+        with self.assertWarnsRegex(UserWarning, 'rk4'):
+            low_order = solve(options={'max_order': 3})
+        self.assertTrue(torch.equal(low_order, torchdiffeq.odeint(func, y0, t, method='rk4')))
+
     def test_odeint(self):
         for reverse in (False, True):
             for dtype in DTYPES:
