@@ -34,7 +34,7 @@ Individual solvers also offer certain options.
 **explicit_adams:**<br>
 For this solver, `rtol` and `atol` are ignored. This solver also supports:
 
-- `max_order`: The maximum order of the Adams-Bashforth predictor.
+- `max_order`: The maximum order of the Adams-Bashforth predictor. The default is 11. Higher orders may require smaller step sizes for stability.
 
 **implicit_adams:**<br>
 For this solver, `rtol` and `atol` correspond to the tolerance for convergence of the Adams-Moulton corrector. This solver also supports:
