@@ -13,7 +13,8 @@ _BOGACKI_SHAMPINE_TABLEAU = _ButcherTableau(
     c_error=torch.tensor([2 / 9 - 7 / 24, 1 / 3 - 1 / 4, 4 / 9 - 1 / 3, -1 / 8], dtype=torch.float64),
 )
 
-_BS_C_MID = torch.tensor([0., 0.5, 0., 0.], dtype=torch.float64)
+# Cubic Hermite midpoint: (y0 + y1) / 2 + dt * (k1 - k4) / 8.
+_BS_C_MID = torch.tensor([17 / 72, 1 / 6, 2 / 9, -1 / 8], dtype=torch.float64)
 
 
 class Bosh3Solver(RKAdaptiveStepsizeODESolver):
