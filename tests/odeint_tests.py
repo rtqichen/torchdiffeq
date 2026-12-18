@@ -14,6 +14,12 @@ def rel_error(true, estimate):
 
 class TestSolverError(unittest.TestCase):
 
+    def test_bosh3_interpolation(self):
+        # Both embedded methods integrate y' = 2t exactly in one step.
+        t = torch.tensor([0., 0.25, 0.5, 1.], dtype=torch.float64)
+        y = torchdiffeq.odeint(lambda t, y: 2 * t, t[0], t, method='bosh3', options={'first_step': 1.})
+        self.assertLess((y - t ** 2).abs().max(), 1e-12)
+
     def test_odeint(self):
         for reverse in (False, True):
             for dtype in DTYPES:
